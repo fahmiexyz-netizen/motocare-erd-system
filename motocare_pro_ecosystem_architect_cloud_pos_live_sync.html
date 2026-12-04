@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MotoCare Pro — Ekosistem Arsitektur Database & Cloud POS Bengkel</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .erd-grid {
+            background-color: #090e1a;
+            background-image: 
+                radial-gradient(#1e293b 1.25px, transparent 1.25px),
+                radial-gradient(#1e293b 1.25px, #090e1a 1.25px);
+            background-size: 24px 24px;
+            background-position: 0 0, 12px 12px;
+        }
+
+        .erd-node {
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+        .erd-node:hover {
+            transform: translateY(-2px);
+            z-index: 25;
+        }
+        .erd-line {
+            transition: stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        .live-dot::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: inherit;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (No browser alert/confirm) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- ===================================================================== -->
+    <!-- GLOBAL ECOSYSTEM SWITCHER BAR (TOP SYSTEM RIBBON)                     -->
+    <!-- ===================================================================== -->
+    <div class="bg-[#050811] border-b border-slate-800/90 text-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+            <!-- App Switcher Pills -->
+            <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button onclick="switchAppMode('architect')" id="btn-mode-architect" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all bg-indigo-600 text-white shadow-sm">
+                    <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                    <span>Web 1: Architect & ERD</span>
+                </button>
+                <button onclick="switchAppMode('operasional')" id="btn-mode-operasional" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="monitor-smartphone" class="w-3.5 h-3.5"></i>
+                    <span>Web 2: Cloud POS Bengkel</span>
+                </button>
+            </div>
+
+            <!-- Cloud Connection Status & Multi-Window Launcher -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="cloud-status-pill" class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[11px]">
+                    <span class="relative w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                    <span id="cloud-status-text">Menghubungkan Cloud...</span>
+                </div>
+
+                <button onclick="openCompanionWindow()" id="btn-open-companion" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium transition cursor-pointer" title="Buka aplikasi pasangan di jendela/tab baru untuk uji real-time sync antar dua web">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5 text-sky-400"></i>
+                    <span id="companion-btn-label" class="hidden sm:inline">Buka Web 2 di Tab Baru</span>
+                    <span class="sm:hidden">Tab Baru</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APLIKASI WEB 1: MOTOCARE ARCHITECT PORTAL (ERD, SKEMA & SQL)          -->
+    <!-- ===================================================================== -->
+    <div id="app-architect-wrapper" class="flex-1 flex flex-col">
+        <!-- Header Architect -->
+        <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+                            <i data-lucide="database-zap" class="w-5 h-5 text-white"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">MotoCare Architect</h1>
+                                <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full">PORTAL DESAIN DB</span>
+                            </div>
+                            <p class="text-xs text-slate-400">Perancangan ERD, Inventaris Entitas Master/Transaksi & Skema Relasional</p>
+                        </div>
+                    </div>
+
+                    <!-- Architect Sub-Navigation -->
+                    <nav class="flex overflow-x-auto pb-1 md:pb-0 gap-1.5 no-scrollbar">
+                        <button onclick="switchArchTab('ringkasan')" id="arch-tab-ringkasan" class="arch-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/20">
+                            <i data-lucide="layers" class="w-4 h-4"></i>
+                            <span>1. Inventaris Entitas</span>
+                        </button>
+                        <button onclick="switchArchTab('erd')" id="arch-tab-erd" class="arch-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="git-fork" class="w-4 h-4"></i>
+                            <span>2. Diagram ERD Live</span>
+                        </button>
+                        <button onclick="switchArchTab('skema')" id="arch-tab-skema" class="arch-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="table-properties" class="w-4 h-4"></i>
+                            <span>3. Struktur & PK/FK</span>
+                        </button>
+                        <button onclick="switchArchTab('sql')" id="arch-tab-sql" class="arch-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="code-2" class="w-4 h-4"></i>
+                            <span>4. Skrip SQL DDL</span>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Architect -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+            
+            <!-- ARCH TAB 1: INVENTARIS ENTITAS -->
+            <section id="arch-sec-ringkasan" class="arch-section space-y-6">
+                <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-850 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 -mt-12 -mr-12 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div class="space-y-3 max-w-3xl">
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-400 text-xs font-medium">
+                                <i data-lucide="cloud-cog" class="w-3.5 h-3.5"></i>
+                                Terhubung Real-Time dengan Web 2 (MotoCare Cloud POS)
+                            </div>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                                Arsitektur Basis Data Bengkel Motor (<span class="text-indigo-400">MotoCare Pro</span>)
+                            </h2>
+                            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                                Portal ini mendokumentasikan rancangan konseptual dan fisikal basis data sistem bengkel sepeda motor yang terdiri dari <strong>5 Tabel Master</strong> dan <strong>4 Tabel Transaksi</strong>. Setiap data yang diinput melalui aplikasi operasional (<span class="text-emerald-400 font-semibold">Web 2: Cloud POS Bengkel</span>) akan langsung memperbarui jumlah record pada diagram ERD dan skema di portal ini secara langsung.
+                            </p>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 shrink-0">
+                            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-center">
+                                <div class="text-2xl font-bold text-white font-mono">9</div>
+                                <div class="text-xs text-slate-400 mt-0.5">Total Entitas</div>
+                            </div>
+                            <div class="bg-slate-950/80 border border-indigo-500/30 rounded-xl p-3.5 text-center">
+                                <div class="text-2xl font-bold text-indigo-400 font-mono">5</div>
+                                <div class="text-xs text-slate-400 mt-0.5">Tabel Master</div>
+                            </div>
+                            <div class="bg-slate-950/80 border border-sky-500/30 rounded-xl p-3.5 text-center">
+                                <div class="text-2xl font-bold text-sky-400 font-mono">4</div>
+                                <div class="text-xs text-slate-400 mt-0.5">Tabel Transaksi</div>
+                            </div>
+                            <div class="bg-slate-950/80 border border-emerald-500/30 rounded-xl p-3.5 text-center">
+                                <div id="arch-total-records" class="text-2xl font-bold text-emerald-400 font-mono">0</div>
+                                <div class="text-xs text-slate-400 mt-0.5">Live Cloud Rows</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Master vs Transaction Inventory Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col">
+                        <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                                    <i data-lucide="archive" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-bold text-white">Kelompok Tabel Master (5 Entitas)</h3>
+                                    <p class="text-xs text-slate-400">Data induk referensi utama bengkel</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="master-inventory-list" class="space-y-3 flex-1"></div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col">
+                        <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                                    <i data-lucide="activity" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-bold text-white">Kelompok Tabel Transaksi (4 Entitas)</h3>
+                                    <p class="text-xs text-slate-400">Data operasional servis & pembayaran harian</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="trans-inventory-list" class="space-y-3 flex-1"></div>
+                    </div>
+                </div>
+
+                <!-- Callout to Open Web 2 -->
+                <div class="bg-gradient-to-r from-emerald-950/60 to-slate-900 border border-emerald-500/30 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm sm:text-base font-bold text-white">Uji Konektivitas Real-Time Antar Aplikasi</h4>
+                            <p class="text-xs text-slate-300 mt-0.5">Buka aplikasi operasional bengkel untuk menginput transaksi baru dan lihat perubahan datanya secara live.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button onclick="switchAppMode('operasional')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+                            <span>Masuk ke Web 2 (POS Bengkel)</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ARCH TAB 2: DIAGRAM ERD INTERAKTIF -->
+            <section id="arch-sec-erd" class="arch-section hidden space-y-5">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                            <i data-lucide="git-fork" class="w-5 h-5 text-indigo-400"></i>
+                            Entity Relationship Diagram (ERD) — Live Cloud Sync
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                            Klik entitas untuk menyorot relasi PK-FK. Badge angka di pojok kanan atas tiap tabel menampilkan <span class="text-emerald-400 font-semibold">jumlah baris aktual</span> di database cloud.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 text-xs">
+                        <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span>
+                            <span class="text-slate-300">Master</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>
+                            <span class="text-slate-300">Transaksi</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                            <span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-mono font-bold text-[10px]">PK</span>
+                            <span class="text-slate-300">Primary Key</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                            <span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 font-mono font-bold text-[10px]">FK</span>
+                            <span class="text-slate-300">Foreign Key</span>
+                        </div>
+                        <button onclick="resetErdHighlight()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Reset</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+                    <div class="overflow-x-auto">
+                        <div id="erd-canvas" class="erd-grid relative w-[1160px] h-[760px] select-none mx-auto">
+                            <svg id="erd-svg-layer" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 1160 760">
+                                <defs>
+                                    <marker id="arrow-many" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                                        <path d="M 1 1 L 10 6 L 1 11 M 10 1 L 10 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+                                    </marker>
+                                    <marker id="arrow-many-active" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                                        <path d="M 1 1 L 10 6 L 1 11 M 10 1 L 10 11" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                                    </marker>
+                                    <marker id="one-bar" markerWidth="10" markerHeight="12" refX="2" refY="6" orient="auto">
+                                        <path d="M 4 1 L 4 11" fill="none" stroke="#64748b" stroke-width="1.8"/>
+                                    </marker>
+                                    <marker id="one-bar-active" markerWidth="10" markerHeight="12" refX="2" refY="6" orient="auto">
+                                        <path d="M 4 1 L 4 11" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
+                                    </marker>
+                                </defs>
+                            </svg>
+                            <div id="erd-nodes-layer" class="relative w-full h-full z-20"></div>
+                        </div>
+                    </div>
+                    
+                    <div id="erd-inspector" class="bg-slate-950 border-t border-slate-800 p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0 mt-0.5 sm:mt-0">
+                                <i data-lucide="mouse-pointer-click" class="w-4 h-4"></i>
+                            </div>
+                            <div id="erd-inspector-text">
+                                <p class="text-sm font-semibold text-white">Inspektor Relasi & Kardinalitas ERD</p>
+                                <p class="text-xs text-slate-400">Klik kotak entitas mana saja di atas untuk melihat detail hubungan Primary Key & Foreign Key.</p>
+                            </div>
+                        </div>
+                        <div id="erd-inspector-badge" class="hidden sm:flex items-center gap-2 shrink-0">
+                            <span class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 font-mono text-xs">8 Relasi Aktif</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ARCH TAB 3: STRUKTUR TABEL & PK/FK -->
+            <section id="arch-sec-skema" class="arch-section hidden space-y-6">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                            <i data-lucide="table-properties" class="w-5 h-5 text-emerald-400"></i>
+                            Kamus Data, Tipe Kolom & Penentuan Primary Key (PK)
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                            Spesifikasi struktur seluruh tabel master dan transaksi beserta kunci relasinya.
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 self-start sm:self-auto">
+                        <button onclick="filterSchemas('all')" id="filter-all" class="schema-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition">Semua (9)</button>
+                        <button onclick="filterSchemas('master')" id="filter-master" class="schema-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Master (5)</button>
+                        <button onclick="filterSchemas('transaksi')" id="filter-transaksi" class="schema-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">Transaksi (4)</button>
+                    </div>
+                </div>
+
+                <div id="schema-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+            </section>
+
+            <!-- ARCH TAB 4: SKRIP SQL DDL -->
+            <section id="arch-sec-sql" class="arch-section hidden space-y-5">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                            <i data-lucide="code-2" class="w-5 h-5 text-amber-400"></i>
+                            Skrip SQL DDL (Data Definition Language)
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                            Sintaks SQL lengkap untuk pembuatan tabel master, tabel transaksi, Primary Key, dan Foreign Key.
+                        </p>
+                    </div>
+                    <button onclick="copySqlCode()" class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition cursor-pointer">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>Salin Skrip SQL</span>
+                    </button>
+                </div>
+
+                <div class="bg-[#070b14] border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+                    <div class="bg-slate-900/90 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                            <span class="ml-2 text-xs font-mono text-slate-400">motocare_pro_ddl.sql</span>
+                        </div>
+                        <span class="text-[11px] font-mono text-slate-500">Relational Schema • 3NF</span>
+                    </div>
+                    <pre class="p-4 sm:p-6 overflow-x-auto text-xs sm:text-[13px] font-mono leading-relaxed text-slate-300"><code id="sql-code-block"></code></pre>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APLIKASI WEB 2: MOTOCARE CLOUD POS & WORKSHOP LIVE SYSTEM             -->
+    <!-- ===================================================================== -->
+    <div id="app-operasional-wrapper" class="hidden flex-1 flex flex-col">
+        <!-- Header Operasional POS -->
+        <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+                            <i data-lucide="wrench" class="w-5 h-5 text-white"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">MotoCare Cloud POS</h1>
+                                <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-full">APLIKASI KASIR & BENGKEL</span>
+                            </div>
+                            <p class="text-xs text-slate-400">Sistem Operasional Bengkel Online — Tersinkronisasi Real-Time ke Cloud DB</p>
+                        </div>
+                    </div>
+
+                    <!-- Operasional Navigation -->
+                    <nav class="flex overflow-x-auto pb-1 md:pb-0 gap-1.5 no-scrollbar">
+                        <button onclick="switchOpsTab('dashboard')" id="ops-tab-dashboard" class="ops-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
+                            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                            <span>Dashboard & Live Sync</span>
+                        </button>
+                        <button onclick="switchOpsTab('wo')" id="ops-tab-wo" class="ops-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="clipboard-plus" class="w-4 h-4"></i>
+                            <span>Transaksi Work Order</span>
+                        </button>
+                        <button onclick="switchOpsTab('kasir')" id="ops-tab-kasir" class="ops-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="receipt" class="w-4 h-4"></i>
+                            <span>Kasir & Invoice</span>
+                        </button>
+                        <button onclick="switchOpsTab('master')" id="ops-tab-master" class="ops-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800">
+                            <i data-lucide="database" class="w-4 h-4"></i>
+                            <span>Data Master & Tabel</span>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Operasional -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+            <!-- OPS TAB 1: DASHBOARD & LIVE SYNC STREAM -->
+            <section id="ops-sec-dashboard" class="ops-section space-y-6">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Total Pendapatan Bengkel</span>
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="banknote" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div id="kpi-revenue" class="text-2xl font-bold text-white font-mono mt-2">Rp 0</div>
+                        <div class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+                            <i data-lucide="trending-up" class="w-3 h-3"></i>
+                            <span>Dari tabel <code class="font-mono">pembayaran</code></span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Work Order Servis</span>
+                            <div class="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center">
+                                <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div id="kpi-wo-count" class="text-2xl font-bold text-white font-mono mt-2">0</div>
+                        <div id="kpi-wo-sub" class="text-[11px] text-sky-400 mt-1">0 aktif dikerjakan</div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Pelanggan & Unit Motor</span>
+                            <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div id="kpi-customers" class="text-2xl font-bold text-white font-mono mt-2">0</div>
+                        <div id="kpi-vehicles-sub" class="text-[11px] text-indigo-400 mt-1">0 kendaraan terdaftar</div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Katalog Sparepart</span>
+                            <div class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                                <i data-lucide="package" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div id="kpi-parts" class="text-2xl font-bold text-white font-mono mt-2">0</div>
+                        <div id="kpi-parts-sub" class="text-[11px] text-amber-400 mt-1">Total 0 unit stok gudang</div>
+                    </div>
+                </div>
+
+                <!-- Two Columns: Active Work Orders & Real-Time Cloud Activity Stream -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Recent Work Orders -->
+                    <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+                        <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Antrian & Riwayat Work Order Terkini</h3>
+                                <p class="text-xs text-slate-400">Data langsung dari tabel transaksi <code class="text-sky-400 font-mono">work_order</code></p>
+                            </div>
+                            <button onclick="switchOpsTab('wo')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>Buat WO Baru</span>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-950/90 text-[11px] font-mono uppercase text-slate-400 border-b border-slate-800">
+                                    <tr>
+                                        <th class="py-3 px-4">No. WO (PK)</th>
+                                        <th class="py-3 px-4">No. Polisi (FK)</th>
+                                        <th class="py-3 px-4">Mekanik (FK)</th>
+                                        <th class="py-3 px-4">Keluhan</th>
+                                        <th class="py-3 px-4">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-wo-tbody" class="divide-y divide-slate-800/70 text-xs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Live Sync Activity Log -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <span class="relative w-2.5 h-2.5 rounded-full bg-emerald-400 live-dot"></span>
+                                <h3 class="text-sm font-bold text-white">Cloud Live Sync Stream</h3>
+                            </div>
+                            <span class="text-[10px] font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">REAL-TIME</span>
+                        </div>
+                        <div id="live-sync-log" class="space-y-2.5 overflow-y-auto max-h-[320px] pr-1 flex-1 text-xs">
+                            <!-- Logs injected dynamically -->
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-400">Reset database ke kondisi awal?</span>
+                            <button onclick="resetCloudDatabase()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-300 text-[11px] font-medium border border-slate-700 transition cursor-pointer">
+                                Reset Seed Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- OPS TAB 2: BUAT TRANSAKSI WORK ORDER BARU -->
+            <section id="ops-sec-wo" class="ops-section hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Form Input Work Order -->
+                    <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                        <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-800">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                                    <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h2 class="text-lg font-bold text-white">Input Transaksi Work Order (PKB Servis)</h2>
+                                    <p class="text-xs text-slate-400">Menyimpan otomatis ke tabel <code class="text-sky-400 font-mono">work_order</code>, <code class="text-sky-400 font-mono">detail_servis_jasa</code> & <code class="text-sky-400 font-mono">detail_servis_part</code></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="form-create-wo" onsubmit="submitNewWorkOrder(event)" class="space-y-5">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-mono text-emerald-400 font-semibold mb-1.5">no_wo (PK)</label>
+                                    <input type="text" id="wo-input-nowo" required readonly class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-emerald-300 font-bold outline-none" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-mono text-amber-300 mb-1.5">no_polisi (FK → kendaraan)</label>
+                                    <select id="wo-input-nopol" required class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-mono text-amber-300 mb-1.5">id_mekanik (FK → mekanik)</label>
+                                    <select id="wo-input-mekanik" required class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"></select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1.5">Keluhan Pelanggan / Catatan Servis</label>
+                                <input type="text" id="wo-input-keluhan" required placeholder="Contoh: Servis berkala 10.000 km, ganti oli mesin & cek kampas rem" class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none" />
+                            </div>
+
+                            <!-- Pilih Layanan Jasa (Multi-select checkboxes) -->
+                            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                                <label class="block text-xs font-bold text-indigo-300 uppercase tracking-wider mb-2.5">
+                                    1. Pilih Paket Layanan Jasa (<code class="font-mono text-[11px]">detail_servis_jasa</code>)
+                                </label>
+                                <div id="wo-jasa-checklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                            </div>
+
+                            <!-- Pilih Sparepart -->
+                            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                                <label class="block text-xs font-bold text-amber-300 uppercase tracking-wider mb-2.5">
+                                    2. Pemakaian Suku Cadang / Oli (<code class="font-mono text-[11px]">detail_servis_part</code>)
+                                </label>
+                                <div id="wo-part-checklist" class="space-y-2"></div>
+                            </div>
+
+                            <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800">
+                                <div>
+                                    <span class="text-xs text-slate-400">Estimasi Total Tagihan Servis:</span>
+                                    <div id="wo-live-estimate" class="text-xl font-bold font-mono text-emerald-400">Rp 0</div>
+                                </div>
+                                <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+                                    <i data-lucide="send" class="w-4 h-4"></i>
+                                    <span>Simpan Work Order ke Cloud</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Relational Integrity Info Sidebar -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                            Alur Relasi Transaksi
+                        </h3>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            Saat Anda menekan tombol <strong>Simpan Work Order</strong>, sistem otomatis menjalankan 4 operasi relasional ke database cloud:
+                        </p>
+                        <ul class="space-y-3 text-xs">
+                            <li class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                                <span class="font-mono font-bold text-sky-400">1. INSERT work_order</span>
+                                <p class="text-slate-400 mt-1">Membuat header PKB baru dengan Primary Key <code class="text-emerald-400">no_wo</code>.</p>
+                            </li>
+                            <li class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                                <span class="font-mono font-bold text-sky-400">2. INSERT detail_servis_jasa</span>
+                                <p class="text-slate-400 mt-1">Menyimpan setiap jasa yang dipilih dengan FK <code class="text-amber-300">no_wo</code> & <code class="text-amber-300">id_jasa</code>.</p>
+                            </li>
+                            <li class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                                <span class="font-mono font-bold text-sky-400">3. INSERT detail_servis_part</span>
+                                <p class="text-slate-400 mt-1">Mencatat pemakaian sparepart dengan FK <code class="text-amber-300">no_wo</code> & <code class="text-amber-300">kode_part</code>.</p>
+                            </li>
+                            <li class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                                <span class="font-mono font-bold text-indigo-400">4. UPDATE sparepart.stok</span>
+                                <p class="text-slate-400 mt-1">Mengurangi stok fisik pada tabel master <code class="text-indigo-300">sparepart</code> secara otomatis.</p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- OPS TAB 3: KASIR & PEMBAYARAN INVOICE -->
+            <section id="ops-sec-kasir" class="ops-section hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Unpaid Work Orders (Siap Bayar) -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Tagihan Servis Belum Lunas</h3>
+                                <p class="text-xs text-slate-400">Pilih Work Order untuk diproses ke tabel <code class="text-sky-400 font-mono">pembayaran</code></p>
+                            </div>
+                            <span id="unpaid-wo-badge" class="px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 font-mono text-xs font-semibold">0 Tagihan</span>
+                        </div>
+                        <div id="unpaid-wo-list" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Paid Invoices History -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Riwayat Invoice Lunas (<code class="text-sky-400 font-mono">pembayaran</code>)</h3>
+                                <p class="text-xs text-slate-400">Relasi 1:1 dengan Work Order yang telah diselesaikan</p>
+                            </div>
+                        </div>
+                        <div id="paid-invoice-list" class="space-y-3"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- OPS TAB 4: KELOLA DATA MASTER & TABEL DATABASE -->
+            <section id="ops-sec-master" class="ops-section hidden space-y-6">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Manajemen Data Master & Inspeksi Seluruh Tabel</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Tambahkan data baru ke tabel master atau lihat seluruh isi 9 tabel di database cloud secara real-time.</p>
+                    </div>
+                </div>
+
+                <!-- Table Selector Strip -->
+                <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" id="ops-table-selector"></div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                    <!-- Active Table View -->
+                    <div class="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden flex flex-col">
+                        <div class="p-4 sm:px-5 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+                            <div class="flex items-center gap-2.5">
+                                <span id="ops-active-badge" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-indigo-500/20 text-indigo-300">MASTER</span>
+                                <h3 id="ops-active-title" class="text-base font-bold font-mono text-white">pelanggan</h3>
+                            </div>
+                            <span id="ops-active-count" class="text-xs font-mono text-slate-400 bg-slate-950 px-2.5 py-1 rounded-md border border-slate-800">0 baris</span>
+                        </div>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead id="ops-table-head" class="bg-slate-950/90 text-xs font-mono text-slate-300 border-b border-slate-800"></thead>
+                                <tbody id="ops-table-body" class="divide-y divide-slate-800/70 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Insert Form -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                        <div class="flex items-center gap-2.5 pb-3 mb-4 border-b border-slate-800">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-sm font-bold text-white">Insert Baris Data Baru</h4>
+                                <p class="text-[11px] text-slate-400">Target: <span id="ops-form-target" class="font-mono text-emerald-400">pelanggan</span></p>
+                            </div>
+                        </div>
+                        <form id="ops-insert-form" onsubmit="handleOpsInsertRecord(event)" class="space-y-3"></form>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL STRUK / INVOICE DIGITAL                                         -->
+    <!-- ===================================================================== -->
+    <div id="invoice-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div class="p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="receipt" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 class="font-bold text-white text-sm">Struk Pembayaran Resmi — MotoCare Pro</h3>
+                </div>
+                <button onclick="closeInvoiceModal()" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="invoice-modal-content" class="p-6 space-y-4 text-xs font-mono text-slate-300"></div>
+            <div class="p-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
+                <button onclick="closeInvoiceModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+                    Tutup Struk
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT & FIREBASE FIRESTORE REAL-TIME CLOUD ENGINE                -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =====================================================================
+        // 1. DEFINISI SKEMA RELASIONAL (5 MASTER & 4 TRANSAKSI)
+        // =====================================================================
+        const dbSchema = [
+            {
+                name: 'pelanggan',
+                label: 'Pelanggan',
+                type: 'master',
+                icon: 'users',
+                description: 'Data induk pemilik sepeda motor yang terdaftar sebagai pelanggan bengkel.',
+                erdPos: { x: 30, y: 35, w: 235 },
+                columns: [
+                    { name: 'id_pelanggan', type: 'VARCHAR(10)', key: 'PK', desc: 'Kode unik pelanggan (PLG-001)' },
+                    { name: 'nama_pelanggan', type: 'VARCHAR(100)', key: '', desc: 'Nama lengkap pemilik kendaraan' },
+                    { name: 'no_hp', type: 'VARCHAR(15)', key: '', desc: 'Nomor WhatsApp / telepon aktif' },
+                    { name: 'alamat', type: 'TEXT', key: '', desc: 'Alamat domisili pelanggan' }
+                ]
+            },
+            {
+                name: 'kendaraan',
+                label: 'Kendaraan',
+                type: 'master',
+                icon: 'bike',
+                description: 'Data unit sepeda motor milik pelanggan berdasarkan nomor polisi.',
+                erdPos: { x: 30, y: 265, w: 235 },
+                columns: [
+                    { name: 'no_polisi', type: 'VARCHAR(12)', key: 'PK', desc: 'Plat nomor unik motor (F 4521 KXY)' },
+                    { name: 'id_pelanggan', type: 'VARCHAR(10)', key: 'FK', ref: 'pelanggan.id_pelanggan', desc: 'Relasi pemilik kendaraan' },
+                    { name: 'merk_tipe', type: 'VARCHAR(60)', key: '', desc: 'Merek dan model sepeda motor' },
+                    { name: 'tahun_rakit', type: 'INT(4)', key: '', desc: 'Tahun pembuatan motor' },
+                    { name: 'no_rangka', type: 'VARCHAR(25)', key: '', desc: 'Nomor identifikasi rangka mesin' }
+                ]
+            },
+            {
+                name: 'mekanik',
+                label: 'Mekanik',
+                type: 'master',
+                icon: 'hard-hat',
+                description: 'Data teknisi bengkel yang menangani pengerjaan servis kendaraan.',
+                erdPos: { x: 30, y: 525, w: 235 },
+                columns: [
+                    { name: 'id_mekanik', type: 'VARCHAR(10)', key: 'PK', desc: 'Kode unik mekanik (MEK-01)' },
+                    { name: 'nama_mekanik', type: 'VARCHAR(100)', key: '', desc: 'Nama lengkap teknisi' },
+                    { name: 'spesialisasi', type: 'VARCHAR(50)', key: '', desc: 'Keahlian utama (Matic, Injeksi, Sport)' },
+                    { name: 'status_aktif', type: 'VARCHAR(15)', key: '', desc: 'Status kerja (Aktif / Cuti)' }
+                ]
+            },
+            {
+                name: 'layanan_jasa',
+                label: 'Layanan Jasa',
+                type: 'master',
+                icon: 'wrench',
+                description: 'Katalog daftar paket jasa servis beserta tarif standar pengerjaan.',
+                erdPos: { x: 895, y: 35, w: 235 },
+                columns: [
+                    { name: 'id_jasa', type: 'VARCHAR(10)', key: 'PK', desc: 'Kode unik layanan jasa (JSA-01)' },
+                    { name: 'nama_jasa', type: 'VARCHAR(100)', key: '', desc: 'Nama tindakan servis' },
+                    { name: 'biaya_jasa', type: 'DECIMAL(12,2)', key: '', desc: 'Tarif standar ongkos jasa (Rp)' },
+                    { name: 'estimasi_menit', type: 'INT', key: '', desc: 'Estimasi durasi kerja (menit)' }
+                ]
+            },
+            {
+                name: 'sparepart',
+                label: 'Sparepart',
+                type: 'master',
+                icon: 'cog',
+                description: 'Master inventori suku cadang, oli, dan komponen motor beserta harga & stok.',
+                erdPos: { x: 895, y: 495, w: 235 },
+                columns: [
+                    { name: 'kode_part', type: 'VARCHAR(12)', key: 'PK', desc: 'Kode SKU suku cadang (PRT-001)' },
+                    { name: 'nama_part', type: 'VARCHAR(100)', key: '', desc: 'Nama suku cadang / oli mesin' },
+                    { name: 'kategori', type: 'VARCHAR(40)', key: '', desc: 'Kategori (Oli, Rem, CVT)' },
+                    { name: 'harga_jual', type: 'DECIMAL(12,2)', key: '', desc: 'Harga satuan ke pelanggan (Rp)' },
+                    { name: 'stok', type: 'INT', key: '', desc: 'Jumlah unit tersedia di gudang' }
+                ]
+            },
+            {
+                name: 'work_order',
+                label: 'Work Order (Servis)',
+                type: 'transaksi',
+                icon: 'clipboard-list',
+                description: 'Tabel transaksi utama pencatatan perintah kerja bengkel (PKB).',
+                erdPos: { x: 385, y: 245, w: 255 },
+                columns: [
+                    { name: 'no_wo', type: 'VARCHAR(15)', key: 'PK', desc: 'Nomor unik Work Order (WO-2026-001)' },
+                    { name: 'no_polisi', type: 'VARCHAR(12)', key: 'FK', ref: 'kendaraan.no_polisi', desc: 'Motor yang diservis' },
+                    { name: 'id_mekanik', type: 'VARCHAR(10)', key: 'FK', ref: 'mekanik.id_mekanik', desc: 'Mekanik penanggung jawab' },
+                    { name: 'tgl_servis', type: 'DATETIME', key: '', desc: 'Waktu kendaraan masuk' },
+                    { name: 'keluhan', type: 'TEXT', key: '', desc: 'Catatan keluhan pelanggan' },
+                    { name: 'status_wo', type: 'VARCHAR(20)', key: '', desc: 'Dikerjakan / Selesai / Lunas' }
+                ]
+            },
+            {
+                name: 'detail_servis_jasa',
+                label: 'Detail Servis Jasa',
+                type: 'transaksi',
+                icon: 'list-checks',
+                description: 'Tabel transaksi penghubung rincian jasa servis dalam satu Work Order.',
+                erdPos: { x: 655, y: 40, w: 215 },
+                columns: [
+                    { name: 'id_detail_jasa', type: 'VARCHAR(12)', key: 'PK', desc: 'Kode unik baris detail jasa' },
+                    { name: 'no_wo', type: 'VARCHAR(15)', key: 'FK', ref: 'work_order.no_wo', desc: 'Referensi nomor Work Order' },
+                    { name: 'id_jasa', type: 'VARCHAR(10)', key: 'FK', ref: 'layanan_jasa.id_jasa', desc: 'Referensi layanan jasa' },
+                    { name: 'harga_deal', type: 'DECIMAL(12,2)', key: '', desc: 'Biaya jasa saat transaksi' }
+                ]
+            },
+            {
+                name: 'detail_servis_part',
+                label: 'Detail Servis Part',
+                type: 'transaksi',
+                icon: 'package-check',
+                description: 'Tabel transaksi penghubung rincian suku cadang yang diganti saat servis.',
+                erdPos: { x: 655, y: 495, w: 215 },
+                columns: [
+                    { name: 'id_detail_part', type: 'VARCHAR(12)', key: 'PK', desc: 'Kode unik baris detail sparepart' },
+                    { name: 'no_wo', type: 'VARCHAR(15)', key: 'FK', ref: 'work_order.no_wo', desc: 'Referensi nomor Work Order' },
+                    { name: 'kode_part', type: 'VARCHAR(12)', key: 'FK', ref: 'sparepart.kode_part', desc: 'Referensi kode suku cadang' },
+                    { name: 'qty', type: 'INT', key: '', desc: 'Jumlah unit sparepart dipakai' },
+                    { name: 'subtotal_part', type: 'DECIMAL(12,2)', key: '', desc: 'Total harga (qty × harga_jual)' }
+                ]
+            },
+            {
+                name: 'pembayaran',
+                label: 'Pembayaran (Nota)',
+                type: 'transaksi',
+                icon: 'receipt',
+                description: 'Tabel transaksi pelunasan biaya servis yang menghasilkan invoice resmi.',
+                erdPos: { x: 385, y: 545, w: 245 },
+                columns: [
+                    { name: 'no_invoice', type: 'VARCHAR(15)', key: 'PK', desc: 'Nomor unik kuitansi (INV-2026-001)' },
+                    { name: 'no_wo', type: 'VARCHAR(15)', key: 'FK', ref: 'work_order.no_wo', desc: 'Relasi 1:1 dengan Work Order' },
+                    { name: 'tgl_bayar', type: 'DATETIME', key: '', desc: 'Waktu pelunasan di kasir' },
+                    { name: 'total_bayar', type: 'DECIMAL(12,2)', key: '', desc: 'Grand total tagihan (Rp)' },
+                    { name: 'metode_bayar', type: 'VARCHAR(20)', key: '', desc: 'Tunai / QRIS / Transfer' }
+                ]
+            }
+        ];
+
+        const erdRelations = [
+            { id: 'rel-plg-knd', from: 'pelanggan', to: 'kendaraan', cardFrom: '1', cardTo: 'N', desc: 'Satu Pelanggan (PK: id_pelanggan) dapat memiliki banyak Kendaraan (FK: id_pelanggan).' },
+            { id: 'rel-knd-wo', from: 'kendaraan', to: 'work_order', cardFrom: '1', cardTo: 'N', desc: 'Satu Kendaraan (PK: no_polisi) dapat masuk ke banyak transaksi Work Order (FK: no_polisi).' },
+            { id: 'rel-mek-wo', from: 'mekanik', to: 'work_order', cardFrom: '1', cardTo: 'N', desc: 'Satu Mekanik (PK: id_mekanik) menangani banyak transaksi Work Order (FK: id_mekanik).' },
+            { id: 'rel-wo-djasa', from: 'work_order', to: 'detail_servis_jasa', cardFrom: '1', cardTo: 'N', desc: 'Satu Work Order (PK: no_wo) memuat satu atau banyak Detail Servis Jasa (FK: no_wo).' },
+            { id: 'rel-jasa-djasa', from: 'layanan_jasa', to: 'detail_servis_jasa', cardFrom: '1', cardTo: 'N', desc: 'Satu Master Layanan Jasa (PK: id_jasa) dipilih pada banyak Detail Servis Jasa (FK: id_jasa).' },
+            { id: 'rel-wo-dpart', from: 'work_order', to: 'detail_servis_part', cardFrom: '1', cardTo: 'N', desc: 'Satu Work Order (PK: no_wo) memakai satu atau banyak Detail Servis Part (FK: no_wo).' },
+            { id: 'rel-part-dpart', from: 'sparepart', to: 'detail_servis_part', cardFrom: '1', cardTo: 'N', desc: 'Satu Master Sparepart (PK: kode_part) tercatat pada banyak Detail Servis Part (FK: kode_part).' },
+            { id: 'rel-wo-inv', from: 'work_order', to: 'pembayaran', cardFrom: '1', cardTo: '1', desc: 'Satu Work Order (PK: no_wo) menghasilkan tepat satu transaksi Pembayaran/Invoice (FK: no_wo).' }
+        ];
+
+        const seedDatabaseData = {
+            pelanggan: [
+                { id_pelanggan: 'PLG-001', nama_pelanggan: 'Andi Pratama', no_hp: '0812-3456-7890', alamat: 'Jl. Melati No. 14, Cileungsi' },
+                { id_pelanggan: 'PLG-002', nama_pelanggan: 'Siti Rahmawati', no_hp: '0857-9988-1122', alamat: 'Perum Griya Indah Blok B2, Bogor' },
+                { id_pelanggan: 'PLG-003', nama_pelanggan: 'Budi Santoso', no_hp: '0813-7766-5544', alamat: 'Jl. Raya Narogong Km. 12' }
+            ],
+            kendaraan: [
+                { no_polisi: 'F 4521 KXY', id_pelanggan: 'PLG-001', merk_tipe: 'Honda Vario 160 ABS', tahun_rakit: 2023, no_rangka: 'MH1KF0119PK00124' },
+                { no_polisi: 'B 3890 TUV', id_pelanggan: 'PLG-002', merk_tipe: 'Yamaha NMAX 155 Connected', tahun_rakit: 2022, no_rangka: 'MH3SG5620NK08831' },
+                { no_polisi: 'F 6102 RZP', id_pelanggan: 'PLG-003', merk_tipe: 'Honda Beat Deluxe', tahun_rakit: 2024, no_rangka: 'MH1JM9124RK44910' }
+            ],
+            mekanik: [
+                { id_mekanik: 'MEK-01', nama_mekanik: 'Dedi Kurniawan', spesialisasi: 'Matic & CVT', status_aktif: 'Aktif' },
+                { id_mekanik: 'MEK-02', nama_mekanik: 'Rian Hidayat', spesialisasi: 'Injeksi & Kelistrikan', status_aktif: 'Aktif' },
+                { id_mekanik: 'MEK-03', nama_mekanik: 'Fajar Nugroho', spesialisasi: 'Sport & Overhaul', status_aktif: 'Aktif' }
+            ],
+            layanan_jasa: [
+                { id_jasa: 'JSA-01', nama_jasa: 'Servis Ringan & Tune Up Injeksi', biaya_jasa: 65000, estimasi_menit: 45 },
+                { id_jasa: 'JSA-02', nama_jasa: 'Servis CVT & Pembersihan', biaya_jasa: 50000, estimasi_menit: 40 },
+                { id_jasa: 'JSA-03', nama_jasa: 'Ganti Oli & Cek Sistem Rem', biaya_jasa: 20000, estimasi_menit: 20 }
+            ],
+            sparepart: [
+                { kode_part: 'PRT-001', nama_part: 'Oli MPX2 0.8L Matic', kategori: 'Oli Mesin', harga_jual: 58000, stok: 24 },
+                { kode_part: 'PRT-002', nama_part: 'Kampas Rem Depan Disc', kategori: 'Pengereman', harga_jual: 45000, stok: 15 },
+                { kode_part: 'PRT-003', nama_part: 'V-Belt & Roller Kit Original', kategori: 'CVT', harga_jual: 145000, stok: 8 }
+            ],
+            work_order: [
+                { no_wo: 'WO-2026-001', no_polisi: 'F 4521 KXY', id_mekanik: 'MEK-01', tgl_servis: '2026-12-04 09:15', keluhan: 'Tarikan awal bergetar & ganti oli rutin', status_wo: 'Lunas' },
+                { no_wo: 'WO-2026-002', no_polisi: 'B 3890 TUV', id_mekanik: 'MEK-02', tgl_servis: '2026-12-04 10:30', keluhan: 'Rem depan bunyi berdecit saat mengerem', status_wo: 'Dikerjakan' }
+            ],
+            detail_servis_jasa: [
+                { id_detail_jasa: 'DJ-001', no_wo: 'WO-2026-001', id_jasa: 'JSA-01', harga_deal: 65000 },
+                { id_detail_jasa: 'DJ-002', no_wo: 'WO-2026-001', id_jasa: 'JSA-02', harga_deal: 50000 },
+                { id_detail_jasa: 'DJ-003', no_wo: 'WO-2026-002', id_jasa: 'JSA-03', harga_deal: 20000 }
+            ],
+            detail_servis_part: [
+                { id_detail_part: 'DP-001', no_wo: 'WO-2026-001', kode_part: 'PRT-001', qty: 1, subtotal_part: 58000 },
+                { id_detail_part: 'DP-002', no_wo: 'WO-2026-002', kode_part: 'PRT-002', qty: 1, subtotal_part: 45000 }
+            ],
+            pembayaran: [
+                { no_invoice: 'INV-2026-001', no_wo: 'WO-2026-001', tgl_bayar: '2026-12-04 10:20', total_bayar: 173000, metode_bayar: 'QRIS' }
+            ]
+        };
+
+        // =====================================================================
+        // 2. APPLICATION STATE & REAL-TIME SYNC ENGINE (FIREBASE + BROADCAST)
+        // =====================================================================
+        let liveDatabase = JSON.parse(JSON.stringify(seedDatabaseData));
+        let currentAppMode = 'architect'; // 'architect' | 'operasional'
+        let activeOpsTable = 'pelanggan';
+        let selectedErdNode = null;
+        let syncLogs = [];
+
+        // Firebase & Cross-Tab BroadcastChannel References
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let sharedDocRef = null;
+        let isFirebaseReady = false;
+        const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('motocare_pro_realtime_sync') : null;
+
+        // Detect URL query parameter (?app=architect or ?app=operasional)
+        function detectInitialAppMode() {
+            const params = new URLSearchParams(window.location.search);
+            const appParam = params.get('app');
+            if (appParam === 'operasional') {
+                currentAppMode = 'operasional';
+            } else {
+                currentAppMode = 'architect';
+            }
+        }
+
+        function updateConnectionBadge(status, text) {
+            const pill = document.getElementById('cloud-status-pill');
+            const label = document.getElementById('cloud-status-text');
+            if (!pill || !label) return;
+
+            label.textContent = text;
+            if (status === 'connected') {
+                pill.className = 'flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[11px]';
+            } else if (status === 'syncing') {
+                pill.className = 'flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-400 font-mono text-[11px]';
+            } else {
+                pill.className = 'flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono text-[11px]';
+            }
+        }
+
+        function addSyncLog(sourceApp, actionText) {
+            const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            syncLogs.unshift({ time: now, source: sourceApp, text: actionText });
+            if (syncLogs.length > 25) syncLogs.pop();
+            renderLiveSyncLog();
+        }
+
+        // Persist changes to Cloud Firestore AND BroadcastChannel for instant multi-window sync
+        async function commitDatabaseChange(actionDescription) {
+            const sourceLabel = currentAppMode === 'architect' ? 'Web 1 (Architect)' : 'Web 2 (Cloud POS)';
+            addSyncLog(sourceLabel, actionDescription);
+
+            // Broadcast immediately to other open tabs/windows
+            if (syncChannel) {
+                syncChannel.postMessage({
+                    type: 'DB_UPDATE',
+                    payload: liveDatabase,
+                    source: sourceLabel,
+                    action: actionDescription
+                });
+            }
+
+            // Persist to Firebase Firestore shared public document
+            if (isFirebaseReady && sharedDocRef && currentUser) {
+                try {
+                    updateConnectionBadge('syncing', 'Menyinkronkan...');
+                    await setDoc(sharedDocRef, {
+                        tablesJson: JSON.stringify(liveDatabase),
+                        lastUpdatedBy: sourceLabel,
+                        lastAction: actionDescription,
+                        updatedAt: Date.now()
+                    });
+                    updateConnectionBadge('connected', 'Cloud Sync Aktif');
+                } catch (err) {
+                    console.error('Firestore write error:', err);
+                    updateConnectionBadge('local', 'Multi-Tab Sync Aktif');
+                }
+            }
+        }
+
+        // Listen for changes from other browser tabs via BroadcastChannel
+        if (syncChannel) {
+            syncChannel.onmessage = (event) => {
+                if (event.data && event.data.type === 'DB_UPDATE') {
+                    liveDatabase = event.data.payload;
+                    addSyncLog(event.data.source, event.data.action);
+                    refreshAllViews();
+                    showToast(`Sinkronisasi Real-Time dari ${event.data.source}: ${event.data.action}`, 'info');
+                }
+            };
+        }
+
+        // Initialize Firebase Cloud Connection
+        async function initCloudSyncEngine() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const appId = typeof __app_id !== 'undefined' ? __app_id : 'motocare-pro-default';
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    // Rule 3: Authenticate BEFORE Firestore operations
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    currentUser = auth.currentUser;
+
+                    if (currentUser) {
+                        // Rule 1: Strict public artifact path for shared multi-app database
+                        sharedDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'motocare_shared_db', 'main_state');
+                        isFirebaseReady = true;
+
+                        onSnapshot(sharedDocRef, async (snapshot) => {
+                            if (snapshot.exists()) {
+                                const data = snapshot.data();
+                                if (data.tablesJson) {
+                                    const parsed = JSON.parse(data.tablesJson);
+                                    liveDatabase = parsed;
+                                    if (data.lastAction) {
+                                        addSyncLog(data.lastUpdatedBy || 'Cloud DB', data.lastAction);
+                                    }
+                                    refreshAllViews();
+                                }
+                            } else {
+                                // Seed initial data if cloud document does not exist yet
+                                await setDoc(sharedDocRef, {
+                                    tablesJson: JSON.stringify(seedDatabaseData),
+                                    lastUpdatedBy: 'System Seed',
+                                    lastAction: 'Inisialisasi 9 tabel awal ke Cloud Database',
+                                    updatedAt: Date.now()
+                                });
+                            }
+                            updateConnectionBadge('connected', 'Cloud Sync Aktif');
+                        }, (error) => {
+                            console.warn('Firestore snapshot warning:', error);
+                            updateConnectionBadge('local', 'Multi-Tab Sync Aktif');
+                        });
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('Running in Multi-Tab Sync mode:', e);
+            }
+            updateConnectionBadge('local', 'Multi-Tab Sync Aktif');
+            addSyncLog('System', 'Database siap & terhubung antar jendela aplikasi');
+        }
+
+        // =====================================================================
+        // 3. APP MODE SWITCHER & MULTI-WINDOW LAUNCHER
+        // =====================================================================
+        window.switchAppMode = function(mode) {
+            currentAppMode = mode;
+            const archWrap = document.getElementById('app-architect-wrapper');
+            const opsWrap = document.getElementById('app-operasional-wrapper');
+            const btnArch = document.getElementById('btn-mode-architect');
+            const btnOps = document.getElementById('btn-mode-operasional');
+            const companionLabel = document.getElementById('companion-btn-label');
+
+            if (mode === 'architect') {
+                archWrap.classList.remove('hidden');
+                opsWrap.classList.add('hidden');
+
+                btnArch.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all bg-indigo-600 text-white shadow-sm';
+                btnOps.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800';
+                companionLabel.textContent = 'Buka Web 2 (POS) di Tab Baru';
+                setTimeout(drawErdConnections, 40);
+            } else {
+                archWrap.classList.add('hidden');
+                opsWrap.classList.remove('hidden');
+
+                btnOps.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all bg-emerald-600 text-white shadow-sm';
+                btnArch.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all text-slate-400 hover:text-white hover:bg-slate-800';
+                companionLabel.textContent = 'Buka Web 1 (ERD) di Tab Baru';
+            }
+
+            // Update URL state cleanly without reloading
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('app', mode);
+                window.history.replaceState({}, '', url);
+            } catch (e) {}
+
+            refreshAllViews();
+        };
+
+        window.openCompanionWindow = function() {
+            const targetMode = currentAppMode === 'architect' ? 'operasional' : 'architect';
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('app', targetMode);
+                window.open(url.toString(), '_blank');
+                showToast(`Membuka ${targetMode === 'operasional' ? 'Web 2: Cloud POS Bengkel' : 'Web 1: MotoCare Architect'} di tab baru!`, 'success');
+            } catch (e) {
+                switchAppMode(targetMode);
+            }
+        };
+
+        // =====================================================================
+        // 4. WEB 1 (ARCHITECT) RENDERERS: INVENTORY, ERD, SKEMA, SQL
+        // =====================================================================
+        window.switchArchTab = function(tabId) {
+            document.querySelectorAll('.arch-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`arch-sec-${tabId}`)?.classList.remove('hidden');
+
+            document.querySelectorAll('.arch-tab-btn').forEach(b => {
+                b.className = 'arch-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800';
+            });
+            const active = document.getElementById(`arch-tab-${tabId}`);
+            if (active) {
+                active.className = 'arch-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/20';
+            }
+            if (tabId === 'erd') setTimeout(drawErdConnections, 40);
+        };
+
+        function renderArchitectInventory() {
+            const masterContainer = document.getElementById('master-inventory-list');
+            const transContainer = document.getElementById('trans-inventory-list');
+            if (!masterContainer || !transContainer) return;
+
+            masterContainer.innerHTML = '';
+            transContainer.innerHTML = '';
+
+            let totalRows = 0;
+
+            dbSchema.forEach(tbl => {
+                const pkCol = tbl.columns.find(c => c.key === 'PK');
+                const fkCols = tbl.columns.filter(c => c.key === 'FK');
+                const isMaster = tbl.type === 'master';
+                const rowCount = (liveDatabase[tbl.name] || []).length;
+                totalRows += rowCount;
+
+                const cardHtml = `
+                    <div class="bg-slate-950/75 border border-slate-800 hover:border-${isMaster ? 'indigo' : 'sky'}-500/40 rounded-xl p-4 transition-all">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-${isMaster ? 'indigo' : 'sky'}-500/10 border border-${isMaster ? 'indigo' : 'sky'}-500/20 flex items-center justify-center text-${isMaster ? 'indigo' : 'sky'}-400 shrink-0 mt-0.5">
+                                    <i data-lucide="${tbl.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h4 class="font-bold text-white text-sm">${tbl.label}</h4>
+                                        <span class="text-xs font-mono text-slate-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">${tbl.name}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-1">${tbl.description}</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[11px] font-semibold shrink-0">
+                                ${rowCount} rows
+                            </span>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                                <strong>PK:</strong> ${pkCol ? pkCol.name : '-'}
+                            </span>
+                            ${fkCols.map(fk => `
+                                <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/25">
+                                    <strong>FK:</strong> ${fk.name}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+
+                if (isMaster) masterContainer.innerHTML += cardHtml;
+                else transContainer.innerHTML += cardHtml;
+            });
+
+            const totalEl = document.getElementById('arch-total-records');
+            if (totalEl) totalEl.textContent = totalRows;
+        }
+
+        function renderErdDiagram() {
+            const nodesLayer = document.getElementById('erd-nodes-layer');
+            if (!nodesLayer) return;
+            nodesLayer.innerHTML = '';
+
+            dbSchema.forEach(tbl => {
+                const isMaster = tbl.type === 'master';
+                const headerBg = isMaster 
+                    ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 border-indigo-500/50' 
+                    : 'bg-gradient-to-r from-sky-600 to-cyan-700 border-sky-500/50';
+                const borderCol = isMaster ? 'border-indigo-500/40' : 'border-sky-500/40';
+                const rowCount = (liveDatabase[tbl.name] || []).length;
+
+                const nodeEl = document.createElement('div');
+                nodeEl.id = `erd-node-${tbl.name}`;
+                nodeEl.className = `erd-node absolute bg-slate-900/95 backdrop-blur-sm border ${borderCol} rounded-xl shadow-xl cursor-pointer overflow-hidden`;
+                nodeEl.style.left = `${tbl.erdPos.x}px`;
+                nodeEl.style.top = `${tbl.erdPos.y}px`;
+                nodeEl.style.width = `${tbl.erdPos.w}px`;
+                nodeEl.onclick = () => selectErdEntity(tbl.name);
+
+                const colsHtml = tbl.columns.map(col => {
+                    let badge = '<span class="w-6 inline-block"></span>';
+                    let textStyle = 'text-slate-300';
+                    if (col.key === 'PK') {
+                        badge = '<span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono font-bold text-[9px] mr-1.5">PK</span>';
+                        textStyle = 'text-emerald-300 font-semibold';
+                    } else if (col.key === 'FK') {
+                        badge = '<span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 font-mono font-bold text-[9px] mr-1.5">FK</span>';
+                        textStyle = 'text-amber-300';
+                    }
+                    return `
+                        <div class="px-3 py-1.5 flex items-center justify-between text-[11px] font-mono border-b border-slate-800/70 last:border-none">
+                            <div class="flex items-center truncate">
+                                ${badge}
+                                <span class="${textStyle} truncate">${col.name}</span>
+                            </div>
+                            <span class="text-[9px] text-slate-500 ml-2 shrink-0">${col.type.split('(')[0]}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                nodeEl.innerHTML = `
+                    <div class="${headerBg} px-3 py-2 border-b flex items-center justify-between">
+                        <div class="flex items-center gap-1.5 truncate">
+                            <i data-lucide="${tbl.icon}" class="w-3.5 h-3.5 text-white/90 shrink-0"></i>
+                            <span class="font-mono font-bold text-xs text-white tracking-tight truncate">${tbl.name}</span>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-black/35 text-emerald-300 shrink-0" title="Jumlah baris di Cloud DB">
+                            ${rowCount}
+                        </span>
+                    </div>
+                    <div class="divide-y divide-slate-800/40">${colsHtml}</div>
+                `;
+                nodesLayer.appendChild(nodeEl);
+            });
+
+            if (selectedErdNode) {
+                applyErdHighlightVisuals(selectedErdNode);
+            }
+            setTimeout(drawErdConnections, 40);
+        }
+
+        function drawErdConnections() {
+            const svg = document.getElementById('erd-svg-layer');
+            if (!svg) return;
+            const defs = svg.querySelector('defs')?.outerHTML || '';
+            svg.innerHTML = defs;
+
+            erdRelations.forEach(rel => {
+                const fromEl = document.getElementById(`erd-node-${rel.from}`);
+                const toEl = document.getElementById(`erd-node-${rel.to}`);
+                if (!fromEl || !toEl) return;
+
+                const fRect = { x: fromEl.offsetLeft, y: fromEl.offsetTop, w: fromEl.offsetWidth, h: fromEl.offsetHeight };
+                const tRect = { x: toEl.offsetLeft, y: toEl.offsetTop, w: toEl.offsetWidth, h: toEl.offsetHeight };
+
+                const fCenterX = fRect.x + fRect.w / 2;
+                const fCenterY = fRect.y + fRect.h / 2;
+                const tCenterX = tRect.x + tRect.w / 2;
+                const tCenterY = tRect.y + tRect.h / 2;
+
+                const dx = tCenterX - fCenterX;
+                const dy = tCenterY - fCenterY;
+
+                let startX, startY, endX, endY, pathD, labelX, labelY;
+
+                if (Math.abs(dx) > Math.abs(dy) * 0.85) {
+                    if (dx > 0) {
+                        startX = fRect.x + fRect.w; startY = fCenterY;
+                        endX = tRect.x; endY = tCenterY;
+                    } else {
+                        startX = fRect.x; startY = fCenterY;
+                        endX = tRect.x + tRect.w; endY = tCenterY;
+                    }
+                    const midX = (startX + endX) / 2;
+                    pathD = `M ${startX} ${startY} L ${midX} ${startY} L ${midX} ${endY} L ${endX} ${endY}`;
+                    labelX = midX;
+                    labelY = (startY + endY) / 2;
+                } else {
+                    if (dy > 0) {
+                        startX = fCenterX; startY = fRect.y + fRect.h;
+                        endX = tCenterX; endY = tRect.y;
+                    } else {
+                        startX = fCenterX; startY = fRect.y;
+                        endX = tCenterX; endY = tRect.y + tRect.h;
+                    }
+                    const midY = (startY + endY) / 2;
+                    pathD = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
+                    labelX = (startX + endX) / 2;
+                    labelY = midY;
+                }
+
+                const isHighlighted = selectedErdNode && (rel.from === selectedErdNode || rel.to === selectedErdNode);
+                const isDimmed = selectedErdNode && !isHighlighted;
+
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('opacity', isDimmed ? '0.2' : '1');
+                g.setAttribute('class', 'erd-line');
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', pathD);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', isHighlighted ? '#38bdf8' : '#475569');
+                path.setAttribute('stroke-width', isHighlighted ? '2.5' : '1.6');
+                path.setAttribute('marker-start', isHighlighted ? 'url(#one-bar-active)' : 'url(#one-bar)');
+                path.setAttribute('marker-end', rel.cardTo === 'N' ? (isHighlighted ? 'url(#arrow-many-active)' : 'url(#arrow-many)') : (isHighlighted ? 'url(#one-bar-active)' : 'url(#one-bar)'));
+                g.appendChild(path);
+
+                const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                rect.setAttribute('x', labelX - 21);
+                rect.setAttribute('y', labelY - 9);
+                rect.setAttribute('width', '42');
+                rect.setAttribute('height', '18');
+                rect.setAttribute('rx', '5');
+                rect.setAttribute('fill', isHighlighted ? '#0284c7' : '#0f172a');
+                rect.setAttribute('stroke', isHighlighted ? '#7dd3fc' : '#334155');
+                g.appendChild(rect);
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', labelX);
+                text.setAttribute('y', labelY + 3.5);
+                text.setAttribute('text-anchor', 'middle');
+                text.setAttribute('fill', isHighlighted ? '#ffffff' : '#94a3b8');
+                text.setAttribute('font-family', 'JetBrains Mono, monospace');
+                text.setAttribute('font-size', '10');
+                text.setAttribute('font-weight', '700');
+                text.textContent = `${rel.cardFrom} : ${rel.cardTo}`;
+                g.appendChild(text);
+
+                svg.appendChild(g);
+            });
+        }
+
+        function applyErdHighlightVisuals(tableName) {
+            const relatedRels = erdRelations.filter(r => r.from === tableName || r.to === tableName);
+            const connected = new Set([tableName]);
+            relatedRels.forEach(r => { connected.add(r.from); connected.add(r.to); });
+
+            dbSchema.forEach(tbl => {
+                const el = document.getElementById(`erd-node-${tbl.name}`);
+                if (!el) return;
+                if (tbl.name === tableName) {
+                    el.style.opacity = '1';
+                    el.style.boxShadow = '0 0 0 2px #38bdf8, 0 20px 25px -5px rgba(14, 165, 233, 0.25)';
+                } else if (connected.has(tbl.name)) {
+                    el.style.opacity = '1';
+                    el.style.boxShadow = '0 0 0 1px rgba(56, 189, 248, 0.5)';
+                } else {
+                    el.style.opacity = '0.3';
+                    el.style.boxShadow = 'none';
+                }
+            });
+        }
+
+        window.selectErdEntity = function(tableName) {
+            if (selectedErdNode === tableName) {
+                resetErdHighlight();
+                return;
+            }
+            selectedErdNode = tableName;
+            applyErdHighlightVisuals(tableName);
+            drawErdConnections();
+
+            const relatedRels = erdRelations.filter(r => r.from === tableName || r.to === tableName);
+            const targetSchema = dbSchema.find(t => t.name === tableName);
+            document.getElementById('erd-inspector-text').innerHTML = `
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-white">Entitas Terpilih: <code class="text-sky-400">${targetSchema.name}</code></span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">${targetSchema.type.toUpperCase()}</span>
+                    </div>
+                    <ul class="space-y-1 mt-1">
+                        ${relatedRels.map(r => `<li class="text-xs text-slate-300"><span class="text-sky-400 font-mono font-bold">[${r.cardFrom}:${r.cardTo}]</span> ${r.desc}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+            document.getElementById('erd-inspector-badge').innerHTML = `<span class="px-2.5 py-1 rounded-md bg-sky-500/20 border border-sky-500/30 text-sky-300 font-mono text-xs">${relatedRels.length} Relasi</span>`;
+        };
+
+        window.resetErdHighlight = function() {
+            selectedErdNode = null;
+            dbSchema.forEach(tbl => {
+                const el = document.getElementById(`erd-node-${tbl.name}`);
+                if (el) { el.style.opacity = '1'; el.style.boxShadow = ''; }
+            });
+            drawErdConnections();
+            document.getElementById('erd-inspector-text').innerHTML = `
+                <p class="text-sm font-semibold text-white">Inspektor Relasi & Kardinalitas ERD</p>
+                <p class="text-xs text-slate-400">Klik kotak entitas mana saja di atas untuk melihat detail hubungan Primary Key & Foreign Key.</p>
+            `;
+            document.getElementById('erd-inspector-badge').innerHTML = `<span class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 font-mono text-xs">8 Relasi Aktif</span>`;
+        };
+
+        let currentSchemaFilter = 'all';
+        window.filterSchemas = function(type) {
+            currentSchemaFilter = type;
+            document.querySelectorAll('.schema-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-slate-800', 'text-white');
+                btn.classList.add('text-slate-400');
+            });
+            const active = document.getElementById(`filter-${type}`);
+            if (active) { active.classList.remove('text-slate-400'); active.classList.add('bg-slate-800', 'text-white'); }
+            renderSchemaCards();
+        };
+
+        function renderSchemaCards() {
+            const grid = document.getElementById('schema-cards-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            const filtered = currentSchemaFilter === 'all' ? dbSchema : dbSchema.filter(t => t.type === currentSchemaFilter);
+            filtered.forEach(tbl => {
+                const isMaster = tbl.type === 'master';
+                const badgeClass = isMaster ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+                const rowsHtml = tbl.columns.map(col => {
+                    let keyBadge = '<span class="text-slate-600 font-mono text-[11px]">—</span>';
+                    let rowBg = '';
+                    if (col.key === 'PK') {
+                        keyBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono font-bold text-[11px]">PK</span>';
+                        rowBg = 'bg-emerald-950/15';
+                    } else if (col.key === 'FK') {
+                        keyBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono font-bold text-[11px]">FK</span>';
+                        rowBg = 'bg-amber-950/10';
+                    }
+                    return `
+                        <tr class="border-b border-slate-800/70 last:border-none ${rowBg}">
+                            <td class="py-2.5 px-3.5 font-mono text-xs ${col.key === 'PK' ? 'text-emerald-300 font-semibold' : col.key === 'FK' ? 'text-amber-300' : 'text-slate-200'}">${col.name}</td>
+                            <td class="py-2.5 px-3 font-mono text-[11px] text-slate-400">${col.type}</td>
+                            <td class="py-2.5 px-3 text-center">${keyBadge}</td>
+                            <td class="py-2.5 px-3.5 text-xs text-slate-400">${col.desc}${col.ref ? `<span class="block text-[10px] font-mono text-amber-400/80">↳ Ref: ${col.ref}</span>` : ''}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                grid.innerHTML += `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+                        <div class="p-4 sm:px-5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-${isMaster ? 'indigo' : 'sky'}-400">
+                                    <i data-lucide="${tbl.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-mono font-bold text-white text-sm sm:text-base">${tbl.name}</h3>
+                                    <p class="text-[11px] text-slate-400">${tbl.label}</p>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-md border font-mono text-[11px] font-semibold uppercase ${badgeClass}">Tabel ${tbl.type}</span>
+                        </div>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-950/80 text-[11px] font-mono uppercase text-slate-400 border-b border-slate-800">
+                                        <th class="py-2 px-3.5">Kolom</th>
+                                        <th class="py-2 px-3">Tipe</th>
+                                        <th class="py-2 px-3 text-center">Kunci</th>
+                                        <th class="py-2 px-3.5">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        const sqlDdlCode = `-- SKRIP SQL DDL: SISTEM MANAJEMEN BENGKEL & SERVIS MOTOR (MOTOCARE PRO)
+CREATE DATABASE IF NOT EXISTS db_motocare_pro;
+USE db_motocare_pro;
+
+-- 1. TABEL MASTER PELANGGAN
+CREATE TABLE pelanggan (
+    id_pelanggan    VARCHAR(10)  NOT NULL,
+    nama_pelanggan  VARCHAR(100) NOT NULL,
+    no_hp           VARCHAR(15)  NOT NULL,
+    alamat          TEXT,
+    PRIMARY KEY (id_pelanggan)
+);
+
+-- 2. TABEL MASTER KENDARAAN
+CREATE TABLE kendaraan (
+    no_polisi       VARCHAR(12)  NOT NULL,
+    id_pelanggan    VARCHAR(10)  NOT NULL,
+    merk_tipe       VARCHAR(60)  NOT NULL,
+    tahun_rakit     INT(4),
+    no_rangka       VARCHAR(25)  UNIQUE,
+    PRIMARY KEY (no_polisi),
+    FOREIGN KEY (id_pelanggan) REFERENCES pelanggan(id_pelanggan)
+);
+
+-- 3. TABEL MASTER MEKANIK
+CREATE TABLE mekanik (
+    id_mekanik      VARCHAR(10)  NOT NULL,
+    nama_mekanik    VARCHAR(100) NOT NULL,
+    spesialisasi    VARCHAR(50),
+    status_aktif    VARCHAR(15)  DEFAULT 'Aktif',
+    PRIMARY KEY (id_mekanik)
+);
+
+-- 4. TABEL MASTER LAYANAN JASA
+CREATE TABLE layanan_jasa (
+    id_jasa         VARCHAR(10)   NOT NULL,
+    nama_jasa       VARCHAR(100)  NOT NULL,
+    biaya_jasa      DECIMAL(12,2) NOT NULL,
+    estimasi_menit  INT           DEFAULT 30,
+    PRIMARY KEY (id_jasa)
+);
+
+-- 5. TABEL MASTER SPAREPART
+CREATE TABLE sparepart (
+    kode_part       VARCHAR(12)   NOT NULL,
+    nama_part       VARCHAR(100)  NOT NULL,
+    kategori        VARCHAR(40),
+    harga_jual      DECIMAL(12,2) NOT NULL,
+    stok            INT           NOT NULL DEFAULT 0,
+    PRIMARY KEY (kode_part)
+);
+
+-- 6. TABEL TRANSAKSI WORK ORDER
+CREATE TABLE work_order (
+    no_wo           VARCHAR(15) NOT NULL,
+    no_polisi       VARCHAR(12) NOT NULL,
+    id_mekanik      VARCHAR(10) NOT NULL,
+    tgl_servis      DATETIME    NOT NULL,
+    keluhan         TEXT,
+    status_wo       VARCHAR(20) DEFAULT 'Dikerjakan',
+    PRIMARY KEY (no_wo),
+    FOREIGN KEY (no_polisi) REFERENCES kendaraan(no_polisi),
+    FOREIGN KEY (id_mekanik) REFERENCES mekanik(id_mekanik)
+);
+
+-- 7. TABEL TRANSAKSI DETAIL SERVIS JASA
+CREATE TABLE detail_servis_jasa (
+    id_detail_jasa  VARCHAR(12)   NOT NULL,
+    no_wo           VARCHAR(15)   NOT NULL,
+    id_jasa         VARCHAR(10)   NOT NULL,
+    harga_deal      DECIMAL(12,2) NOT NULL,
+    PRIMARY KEY (id_detail_jasa),
+    FOREIGN KEY (no_wo) REFERENCES work_order(no_wo),
+    FOREIGN KEY (id_jasa) REFERENCES layanan_jasa(id_jasa)
+);
+
+-- 8. TABEL TRANSAKSI DETAIL SERVIS SPAREPART
+CREATE TABLE detail_servis_part (
+    id_detail_part  VARCHAR(12)   NOT NULL,
+    no_wo           VARCHAR(15)   NOT NULL,
+    kode_part       VARCHAR(12)   NOT NULL,
+    qty             INT           NOT NULL DEFAULT 1,
+    subtotal_part   DECIMAL(12,2) NOT NULL,
+    PRIMARY KEY (id_detail_part),
+    FOREIGN KEY (no_wo) REFERENCES work_order(no_wo),
+    FOREIGN KEY (kode_part) REFERENCES sparepart(kode_part)
+);
+
+-- 9. TABEL TRANSAKSI PEMBAYARAN (INVOICE)
+CREATE TABLE pembayaran (
+    no_invoice      VARCHAR(15)   NOT NULL,
+    no_wo           VARCHAR(15)   NOT NULL UNIQUE,
+    tgl_bayar       DATETIME      NOT NULL,
+    total_bayar     DECIMAL(12,2) NOT NULL,
+    metode_bayar    VARCHAR(20)   NOT NULL,
+    PRIMARY KEY (no_invoice),
+    FOREIGN KEY (no_wo) REFERENCES work_order(no_wo)
+);`;
+
+        function renderSqlBlock() {
+            const el = document.getElementById('sql-code-block');
+            if (!el) return;
+            el.innerHTML = sqlDdlCode
+                .replace(/(--.*)/g, '<span class="text-slate-500 italic">$1</span>')
+                .replace(/\b(CREATE DATABASE|IF NOT EXISTS|USE|CREATE TABLE|PRIMARY KEY|FOREIGN KEY|REFERENCES|DEFAULT|NOT NULL|UNIQUE)\b/g, '<span class="text-indigo-400 font-semibold">$1</span>')
+                .replace(/\b(VARCHAR|INT|TEXT|DECIMAL|DATETIME)\b/g, '<span class="text-amber-300">$1</span>');
+        }
+
+        window.copySqlCode = function() {
+            const ta = document.createElement('textarea');
+            ta.value = sqlDdlCode;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Skrip SQL DDL berhasil disalin ke clipboard!', 'success');
+        };
+
+        // =====================================================================
+        // 5. WEB 2 (CLOUD POS & WORKSHOP LIVE SYSTEM) LOGIC
+        // =====================================================================
+        window.switchOpsTab = function(tabId) {
+            document.querySelectorAll('.ops-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`ops-sec-${tabId}`)?.classList.remove('hidden');
+
+            document.querySelectorAll('.ops-tab-btn').forEach(b => {
+                b.className = 'ops-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all text-slate-400 hover:text-white hover:bg-slate-800';
+            });
+            const active = document.getElementById(`ops-tab-${tabId}`);
+            if (active) {
+                active.className = 'ops-tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-emerald-600 text-white shadow-md shadow-emerald-600/20';
+            }
+            refreshAllViews();
+        };
+
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function renderOpsDashboard() {
+            const totalRev = (liveDatabase.pembayaran || []).reduce((sum, p) => sum + Number(p.total_bayar || 0), 0);
+            const woList = liveDatabase.work_order || [];
+            const activeWo = woList.filter(w => w.status_wo !== 'Lunas').length;
+            const totalStok = (liveDatabase.sparepart || []).reduce((sum, s) => sum + Number(s.stok || 0), 0);
+
+            document.getElementById('kpi-revenue').textContent = formatRupiah(totalRev);
+            document.getElementById('kpi-wo-count').textContent = woList.length;
+            document.getElementById('kpi-wo-sub').textContent = `${activeWo} aktif dikerjakan / menunggu bayar`;
+            document.getElementById('kpi-customers').textContent = (liveDatabase.pelanggan || []).length;
+            document.getElementById('kpi-vehicles-sub').textContent = `${(liveDatabase.kendaraan || []).length} unit kendaraan terdaftar`;
+            document.getElementById('kpi-parts').textContent = (liveDatabase.sparepart || []).length + ' Item';
+            document.getElementById('kpi-parts-sub').textContent = `Total ${totalStok} unit stok gudang`;
+
+            const tbody = document.getElementById('dashboard-wo-tbody');
+            tbody.innerHTML = woList.slice().reverse().map(wo => {
+                const isLunas = wo.status_wo === 'Lunas';
+                const statusBadge = isLunas
+                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono text-[10px]">Lunas</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-[10px]">Dikerjakan</span>';
+
+                return `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-3 px-4 font-mono font-semibold text-emerald-400">${wo.no_wo}</td>
+                        <td class="py-3 px-4 font-mono text-amber-300">${wo.no_polisi}</td>
+                        <td class="py-3 px-4 font-mono text-slate-300">${wo.id_mekanik}</td>
+                        <td class="py-3 px-4 text-slate-300 max-w-xs truncate">${wo.keluhan}</td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderLiveSyncLog() {
+            const container = document.getElementById('live-sync-log');
+            if (!container) return;
+            if (syncLogs.length === 0) {
+                container.innerHTML = '<p class="text-slate-500 text-xs">Menunggu aktivitas transaksi...</p>';
+                return;
+            }
+            container.innerHTML = syncLogs.map(item => `
+                <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl p-2.5 flex items-start justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-mono font-bold text-sky-400">${item.source}</span>
+                        <p class="text-slate-300 text-[11px] mt-0.5">${item.text}</p>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-500 shrink-0">${item.time}</span>
+                </div>
+            `).join('');
+        }
+
+        // --- WORK ORDER FORM RENDER & SUBMIT ---
+        function renderWorkOrderForm() {
+            const nextWoNum = ((liveDatabase.work_order || []).length + 1).toString().padStart(3, '0');
+            const noWoInput = document.getElementById('wo-input-nowo');
+            if (noWoInput) noWoInput.value = `WO-2026-${nextWoNum}`;
+
+            const nopolSelect = document.getElementById('wo-input-nopol');
+            if (nopolSelect) {
+                nopolSelect.innerHTML = (liveDatabase.kendaraan || []).map(k => {
+                    const owner = (liveDatabase.pelanggan || []).find(p => p.id_pelanggan === k.id_pelanggan);
+                    return `<option value="${k.no_polisi}">${k.no_polisi} — ${k.merk_tipe} (${owner ? owner.nama_pelanggan : k.id_pelanggan})</option>`;
+                }).join('');
+            }
+
+            const mekSelect = document.getElementById('wo-input-mekanik');
+            if (mekSelect) {
+                mekSelect.innerHTML = (liveDatabase.mekanik || []).map(m => 
+                    `<option value="${m.id_mekanik}">${m.id_mekanik} — ${m.nama_mekanik} (${m.spesialisasi})</option>`
+                ).join('');
+            }
+
+            const jasaBox = document.getElementById('wo-jasa-checklist');
+            if (jasaBox) {
+                jasaBox.innerHTML = (liveDatabase.layanan_jasa || []).map(j => `
+                    <label class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/40 cursor-pointer text-xs">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" name="wo_jasa" value="${j.id_jasa}" data-price="${j.biaya_jasa}" onchange="recalculateWoEstimate()" class="rounded border-slate-700 text-indigo-600 focus:ring-0">
+                            <span class="text-slate-200 font-medium">${j.nama_jasa}</span>
+                        </div>
+                        <span class="font-mono text-indigo-300 shrink-0">${formatRupiah(j.biaya_jasa)}</span>
+                    </label>
+                `).join('');
+            }
+
+            const partBox = document.getElementById('wo-part-checklist');
+            if (partBox) {
+                partBox.innerHTML = (liveDatabase.sparepart || []).map(p => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" name="wo_part" value="${p.kode_part}" data-price="${p.harga_jual}" onchange="recalculateWoEstimate()" ${p.stok <= 0 ? 'disabled' : ''} class="rounded border-slate-700 text-amber-500 focus:ring-0">
+                            <div>
+                                <span class="text-slate-200 font-medium">${p.nama_part}</span>
+                                <span class="block text-[10px] font-mono text-slate-400">Stok: ${p.stok} unit • ${formatRupiah(p.harga_jual)}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] text-slate-400">Qty:</span>
+                            <input type="number" id="qty-${p.kode_part}" value="1" min="1" max="${Math.max(1, p.stok)}" onchange="recalculateWoEstimate()" class="w-14 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-center font-mono text-white text-xs">
+                        </div>
+                    </div>
+                `).join('');
+            }
+            recalculateWoEstimate();
+        }
+
+        window.recalculateWoEstimate = function() {
+            let total = 0;
+            document.querySelectorAll('input[name="wo_jasa"]:checked').forEach(cb => {
+                total += Number(cb.dataset.price || 0);
+            });
+            document.querySelectorAll('input[name="wo_part"]:checked').forEach(cb => {
+                const qty = Number(document.getElementById(`qty-${cb.value}`)?.value || 1);
+                total += Number(cb.dataset.price || 0) * qty;
+            });
+            const estEl = document.getElementById('wo-live-estimate');
+            if (estEl) estEl.textContent = formatRupiah(total);
+        };
+
+        window.submitNewWorkOrder = async function(e) {
+            e.preventDefault();
+            const noWo = document.getElementById('wo-input-nowo').value;
+            const noPol = document.getElementById('wo-input-nopol').value;
+            const idMek = document.getElementById('wo-input-mekanik').value;
+            const keluhan = document.getElementById('wo-input-keluhan').value.trim();
+
+            const selectedJasa = Array.from(document.querySelectorAll('input[name="wo_jasa"]:checked'));
+            const selectedParts = Array.from(document.querySelectorAll('input[name="wo_part"]:checked'));
+
+            if (selectedJasa.length === 0 && selectedParts.length === 0) {
+                showToast('Pilih minimal 1 layanan jasa atau 1 sparepart untuk Work Order!', 'error');
+                return;
+            }
+
+            const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+            // 1. Insert header work_order
+            liveDatabase.work_order.push({
+                no_wo: noWo,
+                no_polisi: noPol,
+                id_mekanik: idMek,
+                tgl_servis: nowStr,
+                keluhan: keluhan,
+                status_wo: 'Dikerjakan'
+            });
+
+            // 2. Insert detail_servis_jasa
+            selectedJasa.forEach(cb => {
+                const nextDj = (liveDatabase.detail_servis_jasa.length + 1).toString().padStart(3, '0');
+                liveDatabase.detail_servis_jasa.push({
+                    id_detail_jasa: `DJ-${nextDj}`,
+                    no_wo: noWo,
+                    id_jasa: cb.value,
+                    harga_deal: Number(cb.dataset.price)
+                });
+            });
+
+            // 3. Insert detail_servis_part & deduct stok sparepart
+            selectedParts.forEach(cb => {
+                const qty = Number(document.getElementById(`qty-${cb.value}`)?.value || 1);
+                const price = Number(cb.dataset.price);
+                const nextDp = (liveDatabase.detail_servis_part.length + 1).toString().padStart(3, '0');
+                liveDatabase.detail_servis_part.push({
+                    id_detail_part: `DP-${nextDp}`,
+                    no_wo: noWo,
+                    kode_part: cb.value,
+                    qty: qty,
+                    subtotal_part: price * qty
+                });
+
+                const partMaster = liveDatabase.sparepart.find(p => p.kode_part === cb.value);
+                if (partMaster) {
+                    partMaster.stok = Math.max(0, Number(partMaster.stok) - qty);
+                }
+            });
+
+            document.getElementById('wo-input-keluhan').value = '';
+            await commitDatabaseChange(`Membuat Work Order baru (${noWo}) untuk unit ${noPol}`);
+            refreshAllViews();
+            showToast(`Work Order ${noWo} berhasil disimpan & tersinkronisasi ke Cloud!`, 'success');
+            switchOpsTab('kasir');
+        };
+
+        // --- KASIR & PEMBAYARAN INVOICE ---
+        function calculateWoBill(noWo) {
+            const jasaItems = (liveDatabase.detail_servis_jasa || []).filter(d => d.no_wo === noWo);
+            const partItems = (liveDatabase.detail_servis_part || []).filter(d => d.no_wo === noWo);
+            const totalJasa = jasaItems.reduce((s, i) => s + Number(i.harga_deal || 0), 0);
+            const totalPart = partItems.reduce((s, i) => s + Number(i.subtotal_part || 0), 0);
+            return { jasaItems, partItems, totalJasa, totalPart, grandTotal: totalJasa + totalPart };
+        }
+
+        function renderKasirSection() {
+            const unpaidListEl = document.getElementById('unpaid-wo-list');
+            const paidListEl = document.getElementById('paid-invoice-list');
+            if (!unpaidListEl || !paidListEl) return;
+
+            const unpaidWos = (liveDatabase.work_order || []).filter(w => w.status_wo !== 'Lunas');
+            document.getElementById('unpaid-wo-badge').textContent = `${unpaidWos.length} Tagihan`;
+
+            if (unpaidWos.length === 0) {
+                unpaidListEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-500 bg-slate-950/60 rounded-xl border border-slate-800">Semua Work Order sudah lunas terbayar.</div>';
+            } else {
+                unpaidListEl.innerHTML = unpaidWos.map(wo => {
+                    const bill = calculateWoBill(wo.no_wo);
+                    return `
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="font-mono font-bold text-emerald-400 text-sm">${wo.no_wo}</span>
+                                    <span class="ml-2 font-mono text-xs text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded">${wo.no_polisi}</span>
+                                </div>
+                                <span class="font-mono font-bold text-white text-sm">${formatRupiah(bill.grandTotal)}</span>
+                            </div>
+                            <p class="text-xs text-slate-400">${wo.keluhan}</p>
+                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                                <select id="pay-method-${wo.no_wo}" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                    <option value="QRIS">QRIS</option>
+                                    <option value="Tunai">Tunai</option>
+                                    <option value="Transfer Bank">Transfer Bank</option>
+                                </select>
+                                <button onclick="processWoPayment('${wo.no_wo}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                                    <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                                    <span>Bayar & Terbitkan Invoice</span>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const invoices = (liveDatabase.pembayaran || []).slice().reverse();
+            paidListEl.innerHTML = invoices.map(inv => `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono font-bold text-emerald-400 text-xs">${inv.no_invoice}</span>
+                            <span class="text-[11px] font-mono text-slate-400">(${inv.no_wo})</span>
+                        </div>
+                        <div class="text-xs text-slate-300 mt-1 font-semibold">${formatRupiah(inv.total_bayar)} • <span class="text-sky-400">${inv.metode_bayar}</span></div>
+                        <div class="text-[10px] font-mono text-slate-500 mt-0.5">${inv.tgl_bayar}</div>
+                    </div>
+                    <button onclick="openInvoiceModal('${inv.no_invoice}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 border border-slate-700 transition cursor-pointer">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>Struk</span>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        window.processWoPayment = async function(noWo) {
+            const wo = liveDatabase.work_order.find(w => w.no_wo === noWo);
+            if (!wo) return;
+
+            const bill = calculateWoBill(noWo);
+            const method = document.getElementById(`pay-method-${noWo}`)?.value || 'Tunai';
+            const nextInvNum = (liveDatabase.pembayaran.length + 1).toString().padStart(3, '0');
+            const noInvoice = `INV-2026-${nextInvNum}`;
+            const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+            // Update status_wo -> Lunas & Insert Pembayaran
+            wo.status_wo = 'Lunas';
+            liveDatabase.pembayaran.push({
+                no_invoice: noInvoice,
+                no_wo: noWo,
+                tgl_bayar: nowStr,
+                total_bayar: bill.grandTotal,
+                metode_bayar: method
+            });
+
+            await commitDatabaseChange(`Pelunasan Invoice ${noInvoice} untuk ${noWo} (${formatRupiah(bill.grandTotal)})`);
+            refreshAllViews();
+            showToast(`Pembayaran ${noInvoice} berhasil dicatat!`, 'success');
+            openInvoiceModal(noInvoice);
+        };
+
+        window.openInvoiceModal = function(noInvoice) {
+            const inv = liveDatabase.pembayaran.find(p => p.no_invoice === noInvoice);
+            if (!inv) return;
+            const wo = liveDatabase.work_order.find(w => w.no_wo === inv.no_wo);
+            const bill = calculateWoBill(inv.no_wo);
+
+            const jasaLines = bill.jasaItems.map(dj => {
+                const mJasa = liveDatabase.layanan_jasa.find(j => j.id_jasa === dj.id_jasa);
+                return `<div class="flex justify-between"><span>• ${mJasa ? mJasa.nama_jasa : dj.id_jasa}</span><span>${formatRupiah(dj.harga_deal)}</span></div>`;
+            }).join('');
+
+            const partLines = bill.partItems.map(dp => {
+                const mPart = liveDatabase.sparepart.find(p => p.kode_part === dp.kode_part);
+                return `<div class="flex justify-between"><span>• ${mPart ? mPart.nama_part : dp.kode_part} (x${dp.qty})</span><span>${formatRupiah(dp.subtotal_part)}</span></div>`;
+            }).join('');
+
+            document.getElementById('invoice-modal-content').innerHTML = `
+                <div class="text-center border-b border-dashed border-slate-700 pb-3">
+                    <div class="text-base font-bold text-white">BENGKEL MOTOCARE PRO</div>
+                    <div class="text-[11px] text-slate-400">Jl. Raya Transyogi Cileungsi, Kab. Bogor</div>
+                </div>
+                <div class="space-y-1 text-[11px]">
+                    <div class="flex justify-between"><span class="text-slate-400">No. Invoice (PK):</span><span class="text-emerald-400 font-bold">${inv.no_invoice}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">No. Work Order (FK):</span><span class="text-sky-400">${inv.no_wo}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">No. Polisi:</span><span class="text-amber-300">${wo ? wo.no_polisi : '-'}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Tanggal Bayar:</span><span>${inv.tgl_bayar}</span></div>
+                </div>
+                <div class="border-t border-dashed border-slate-700 pt-3 space-y-1.5">
+                    <div class="text-[10px] uppercase text-slate-400 font-bold">Rincian Jasa & Suku Cadang:</div>
+                    ${jasaLines}
+                    ${partLines}
+                </div>
+                <div class="border-t border-dashed border-slate-700 pt-3 flex justify-between items-center text-sm font-bold text-white">
+                    <span>TOTAL (${inv.metode_bayar})</span>
+                    <span class="text-emerald-400">${formatRupiah(inv.total_bayar)}</span>
+                </div>
+            `;
+            document.getElementById('invoice-modal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeInvoiceModal = function() {
+            document.getElementById('invoice-modal').classList.add('hidden');
+        };
+
+        // --- OPS TAB 4: DATA MASTER & SELURUH TABEL ---
+        function renderOpsMasterTables() {
+            const selector = document.getElementById('ops-table-selector');
+            if (!selector) return;
+
+            selector.innerHTML = dbSchema.map(tbl => {
+                const isActive = tbl.name === activeOpsTable;
+                const isMaster = tbl.type === 'master';
+                const activeClass = isActive 
+                    ? 'bg-emerald-600 text-white border-emerald-500 shadow-md' 
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white hover:bg-slate-800';
+                return `
+                    <button onclick="selectOpsTable('${tbl.name}')" class="px-3.5 py-2 rounded-xl border text-xs font-mono font-medium whitespace-nowrap flex items-center gap-2 transition cursor-pointer ${activeClass}">
+                        <span class="w-2 h-2 rounded-full ${isActive ? 'bg-white' : (isMaster ? 'bg-indigo-400' : 'bg-sky-400')}"></span>
+                        <span>${tbl.name}</span>
+                        <span class="px-1.5 py-0.2 rounded text-[10px] ${isActive ? 'bg-black/25 text-white' : 'bg-slate-950 text-slate-500'}">${(liveDatabase[tbl.name] || []).length}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const schema = dbSchema.find(t => t.name === activeOpsTable);
+            const rows = liveDatabase[activeOpsTable] || [];
+
+            const badge = document.getElementById('ops-active-badge');
+            badge.textContent = schema.type.toUpperCase();
+            badge.className = schema.type === 'master'
+                ? 'px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-indigo-500/20 text-indigo-300'
+                : 'px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-sky-500/20 text-sky-300';
+
+            document.getElementById('ops-active-title').textContent = schema.name;
+            document.getElementById('ops-active-count').textContent = `${rows.length} baris`;
+            document.getElementById('ops-form-target').textContent = schema.name;
+
+            document.getElementById('ops-table-head').innerHTML = `
+                <tr>
+                    ${schema.columns.map(col => `
+                        <th class="py-3 px-4 whitespace-nowrap">
+                            ${col.key === 'PK' ? '<span class="px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-400 text-[9px] font-bold mr-1">PK</span>' : ''}
+                            ${col.key === 'FK' ? '<span class="px-1 py-0.2 rounded bg-amber-500/20 text-amber-400 text-[9px] font-bold mr-1">FK</span>' : ''}
+                            ${col.name}
+                        </th>
+                    `).join('')}
+                </tr>
+            `;
+
+            document.getElementById('ops-table-body').innerHTML = rows.map(row => `
+                <tr class="hover:bg-slate-800/40">
+                    ${schema.columns.map(col => {
+                        let val = row[col.name];
+                        if (col.type.startsWith('DECIMAL') && typeof val === 'number') val = formatRupiah(val);
+                        let cls = 'text-slate-300';
+                        if (col.key === 'PK') cls = 'font-mono font-semibold text-emerald-400';
+                        if (col.key === 'FK') cls = 'font-mono text-amber-300';
+                        return `<td class="py-2.5 px-4 whitespace-nowrap ${cls}">${val}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
+
+            // Render Insert Form
+            const form = document.getElementById('ops-insert-form');
+            const nextNum = (rows.length + 1).toString().padStart(3, '0');
+            form.innerHTML = schema.columns.map(col => {
+                if (col.key === 'FK' && col.ref) {
+                    const [refTable, refCol] = col.ref.split('.');
+                    const refRows = liveDatabase[refTable] || [];
+                    return `
+                        <div>
+                            <label class="block text-xs font-mono text-amber-300 mb-1">${col.name} (FK → ${refTable})</label>
+                            <select name="${col.name}" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none">
+                                ${refRows.map(r => `<option value="${r[refCol]}">${r[refCol]}</option>`).join('')}
+                            </select>
+                        </div>
+                    `;
+                }
+                let defVal = '';
+                if (col.key === 'PK') {
+                    const pMap = { pelanggan: 'PLG-', kendaraan: 'F 7712 ', mekanik: 'MEK-', layanan_jasa: 'JSA-', sparepart: 'PRT-', work_order: 'WO-2026-', detail_servis_jasa: 'DJ-', detail_servis_part: 'DP-', pembayaran: 'INV-2026-' };
+                    defVal = `${pMap[schema.name] || 'ID-'}${nextNum}`;
+                }
+                const inpType = (col.type.startsWith('INT') || col.type.startsWith('DECIMAL')) ? 'number' : 'text';
+                return `
+                    <div>
+                        <label class="block text-xs font-mono ${col.key === 'PK' ? 'text-emerald-400 font-semibold' : 'text-slate-300'} mb-1">${col.name} ${col.key === 'PK' ? '(PK)' : ''}</label>
+                        <input type="${inpType}" name="${col.name}" value="${defVal}" placeholder="${col.desc}" required class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-white outline-none" />
+                    </div>
+                `;
+            }).join('') + `
+                <button type="submit" class="w-full mt-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Simpan Data ke Cloud DB</span>
+                </button>
+            `;
+        }
+
+        window.selectOpsTable = function(tableName) {
+            activeOpsTable = tableName;
+            renderOpsMasterTables();
+            lucide.createIcons();
+        };
+
+        window.handleOpsInsertRecord = async function(e) {
+            e.preventDefault();
+            const schema = dbSchema.find(t => t.name === activeOpsTable);
+            const fd = new FormData(e.target);
+            const newRow = {};
+
+            for (const col of schema.columns) {
+                let v = fd.get(col.name).trim();
+                if (col.type.startsWith('INT') || col.type.startsWith('DECIMAL')) v = Number(v) || 0;
+                newRow[col.name] = v;
+            }
+
+            const pkCol = schema.columns.find(c => c.key === 'PK');
+            if (pkCol) {
+                const dup = liveDatabase[activeOpsTable].some(r => String(r[pkCol.name]).toLowerCase() === String(newRow[pkCol.name]).toLowerCase());
+                if (dup) {
+                    showToast(`Primary Key "${newRow[pkCol.name]}" sudah terdaftar! Gunakan kode unik lain.`, 'error');
+                    return;
+                }
+            }
+
+            liveDatabase[activeOpsTable].push(newRow);
+            await commitDatabaseChange(`Menambahkan record baru (${newRow[pkCol.name]}) pada tabel ${schema.name}`);
+            refreshAllViews();
+            showToast(`Data berhasil disimpan ke tabel "${schema.name}"!`, 'success');
+        };
+
+        window.resetCloudDatabase = async function() {
+            liveDatabase = JSON.parse(JSON.stringify(seedDatabaseData));
+            await commitDatabaseChange('Reset seluruh database ke data awal (seed)');
+            refreshAllViews();
+            showToast('Database berhasil direset ke kondisi awal.', 'info');
+        };
+
+        // =====================================================================
+        // 6. TOAST NOTIFICATION & GLOBAL VIEW REFRESH
+        // =====================================================================
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-slate-900 border-emerald-500/50 text-emerald-300',
+                error: 'bg-slate-900 border-rose-500/50 text-rose-300',
+                info: 'bg-slate-900 border-sky-500/50 text-sky-300'
+            };
+            const icons = { success: 'check-circle-2', error: 'alert-circle', info: 'refresh-cw' };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        function refreshAllViews() {
+            renderArchitectInventory();
+            renderErdDiagram();
+            renderSchemaCards();
+            renderOpsDashboard();
+            renderWorkOrderForm();
+            renderKasirSection();
+            renderOpsMasterTables();
+            renderLiveSyncLog();
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // 7. INITIALIZE ON WINDOW LOAD
+        // =====================================================================
+        window.onload = async function() {
+            detectInitialAppMode();
+            renderSqlBlock();
+            switchAppMode(currentAppMode);
+            await initCloudSyncEngine();
+        };
+
+        window.addEventListener('resize', () => {
+            if (currentAppMode === 'architect') drawErdConnections();
+        });
+    </script>
+</body>
+</html>
